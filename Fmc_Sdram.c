@@ -19,6 +19,10 @@
  * controller is a bounded loop on the BUSY flag. On the lines without the SDRAM controller every exported
  * function checks the CMSIS macro (defined(FMC_Bank5_6_R)) and only returns FMC_REQUEST_ERROR.
  *
+ * Device erratum "CTB1, CTB2, MODE[2:0] write-only bitfields in FMC_SDCMR incorrectly described as read-write"
+ * (ES0565 Rev 7 2.4.3, ES0621 Rev 2 2.3.3, a documentation error): the module writes FMC_SDCMR and never
+ * verifies it by read-back, the end of a command is the BUSY flag of FMC_SDSR.
+ *
  */
 /* ============================== INCLUDES ================================== */
 #include "Fmc.h"                            /* Own private declarations       */
@@ -646,7 +650,7 @@ static fmc_RequestState_t FmcPriv_Get_SdramInitCount( const fmc_InstanceData_t *
             const fmc_RequestState_t countState = FmcPriv_Get_SdramBankCount( instance,
                                                                               busClk,
                                                                               config->ClockDivider,
-                                                                              config->RefreshPeriod_ms,
+                                                                              config->RefreshPeriodMs,
                                                                               config->RefreshRows,
                                                                               &bankCount );
 
@@ -859,13 +863,13 @@ fmc_RequestState_t FmcPriv_Get_SdramCycles( const fmc_SdramConfig_t * const conf
             const fmc_Clock_t clock = { .Clk = busClk, .Divider = divider };
             const fmc_Phase_t phases[] =
             {
-                { config->LoadToActiveDelay_ns,    &fmc_LimSdramTmrd,  &( cycles->LoadToActive    ) }, /**< tMRD */
-                { config->ExitSelfRefreshDelay_ns, &fmc_LimSdramCycle, &( cycles->ExitSelfRefresh ) }, /**< tXSR */
-                { config->SelfRefreshTime_ns,      &fmc_LimSdramCycle, &( cycles->SelfRefresh     ) }, /**< tRAS */
-                { config->RowCycleDelay_ns,        &fmc_LimSdramCycle, &( cycles->RowCycle        ) }, /**< tRC  */
-                { config->WriteRecoveryTime_ns,    &fmc_LimSdramCycle, &( cycles->WriteRecovery   ) }, /**< tWR  */
-                { config->RpDelay_ns,              &fmc_LimSdramCycle, &( cycles->RowPrecharge    ) }, /**< tRP  */
-                { config->RcdDelay_ns,             &fmc_LimSdramCycle, &( cycles->RowToColumn     ) }, /**< tRCD */
+                { config->LoadToActiveDelayNs,    &fmc_LimSdramTmrd,  &( cycles->LoadToActive    ) }, /**< tMRD */
+                { config->ExitSelfRefreshDelayNs, &fmc_LimSdramCycle, &( cycles->ExitSelfRefresh ) }, /**< tXSR */
+                { config->SelfRefreshTimeNs,      &fmc_LimSdramCycle, &( cycles->SelfRefresh     ) }, /**< tRAS */
+                { config->RowCycleDelayNs,        &fmc_LimSdramCycle, &( cycles->RowCycle        ) }, /**< tRC  */
+                { config->WriteRecoveryTimeNs,    &fmc_LimSdramCycle, &( cycles->WriteRecovery   ) }, /**< tWR  */
+                { config->RpDelayNs,              &fmc_LimSdramCycle, &( cycles->RowPrecharge    ) }, /**< tRP  */
+                { config->RcdDelayNs,             &fmc_LimSdramCycle, &( cycles->RowToColumn     ) }, /**< tRCD */
             };
             const fmc_RequestState_t phaseState = FmcPriv_Get_Phases( &clock, phases, FMC_PHASE_CNT( phases ) );
 
@@ -1217,7 +1221,7 @@ fmc_RequestState_t Fmc_Set_SdramConfig( fmc_Bank_t bank, const fmc_SdramConfig_t
             convState = FmcPriv_Get_SdramCycles( sdramConfig, busClk, &cycles );
             if( FMC_REQUEST_OK == convState )
             {
-                countState = FmcPriv_Get_SdramRefreshCount( sdramConfig->RefreshPeriod_ms,
+                countState = FmcPriv_Get_SdramRefreshCount( sdramConfig->RefreshPeriodMs,
                                                             sdramConfig->RefreshRows,
                                                             busClk,
                                                             divider,
@@ -1347,9 +1351,9 @@ fmc_RequestState_t Fmc_Set_SdramInit( fmc_Bank_t bank )
         for( uint32_t idx = 0u; ( FMC_SDRAM_BANK_CNT > idx ); idx++ )
         {
             if( ( FMC_FUNCTION_ACTIVE == instance->Configured[ (uint32_t)FMC_BANK_SDRAM_1 + idx ] ) &&
-                ( delay                < instance->Sdram[idx].PowerUpDelay_us                    )    )
+                ( delay                < instance->Sdram[idx].PowerUpDelayUs                     )    )
             {
-                delay = instance->Sdram[idx].PowerUpDelay_us;
+                delay = instance->Sdram[idx].PowerUpDelayUs;
             }
             else
             {

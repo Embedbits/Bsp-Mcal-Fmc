@@ -468,7 +468,7 @@
 static rcc_FreqHz_t utFmc_BusClk = UT_FMC_HCLK_200MHZ;
 
 /** Interrupt service routine registered in Nvic */
-static nvic_IsrCallback_t utFmc_Isr = NULL;
+static nvic_IsrCallback_t utFmc_Isr = FMC_NULL_PTR;
 
 /** Number of the Gpio_Init calls */
 static uint32_t utFmc_GpioCnt = 0u;
@@ -623,8 +623,8 @@ static void UtFmc_Get_SramConfig( fmc_NorSramConfig_t * const config )
     (void)memset( config, 0, sizeof( fmc_NorSramConfig_t ) );
     config->MemoryType      = FMC_MEMORY_SRAM;
     config->DataWidth       = FMC_DATA_WIDTH_16;
-    config->AddressSetup_ns = UT_FMC_ADDSET_NS;
-    config->DataSetup_ns    = UT_FMC_DATAST_NS;
+    config->AddressSetupNs  = UT_FMC_ADDSET_NS;
+    config->DataSetupNs     = UT_FMC_DATAST_NS;
 }
 
 
@@ -636,7 +636,7 @@ static void UtFmc_Get_PsramConfig( fmc_NorSramConfig_t * const config )
     UtFmc_Get_SramConfig( config );
     config->MemoryType     = FMC_MEMORY_PSRAM;
     config->BurstAccess    = FMC_FUNCTION_ACTIVE;
-    config->ClockPeriod_ns = UT_FMC_CLKPER_NS;
+    config->ClockPeriodNs  = UT_FMC_CLKPER_NS;
     config->DataLatency    = UT_FMC_DATLAT;
 }
 
@@ -653,14 +653,14 @@ static void UtFmc_Get_SdramConfig( fmc_SdramConfig_t * const config )
     config->DataWidth               = FMC_DATA_WIDTH_16;
     config->InternalBanks           = FMC_SDRAM_INTERNAL_BANKS_4;
     config->CasLatency              = FMC_CAS_LATENCY_3;
-    config->LoadToActiveDelay_ns    = UT_FMC_TMRD_NS;
-    config->ExitSelfRefreshDelay_ns = UT_FMC_TXSR_NS;
-    config->SelfRefreshTime_ns      = UT_FMC_TRAS_NS;
-    config->RowCycleDelay_ns        = UT_FMC_TRC_NS;
-    config->WriteRecoveryTime_ns    = UT_FMC_TWR_NS;
-    config->RpDelay_ns              = UT_FMC_TWR_NS;
-    config->RcdDelay_ns             = UT_FMC_TWR_NS;
-    config->RefreshPeriod_ms        = UT_FMC_SDRAM_PERIOD_MS;
+    config->LoadToActiveDelayNs     = UT_FMC_TMRD_NS;
+    config->ExitSelfRefreshDelayNs  = UT_FMC_TXSR_NS;
+    config->SelfRefreshTimeNs       = UT_FMC_TRAS_NS;
+    config->RowCycleDelayNs         = UT_FMC_TRC_NS;
+    config->WriteRecoveryTimeNs     = UT_FMC_TWR_NS;
+    config->RpDelayNs               = UT_FMC_TWR_NS;
+    config->RcdDelayNs              = UT_FMC_TWR_NS;
+    config->RefreshPeriodMs         = UT_FMC_SDRAM_PERIOD_MS;
     config->RefreshRows             = UT_FMC_SDRAM_ROWS;
 }
 
@@ -674,15 +674,15 @@ static void UtFmc_Get_NandConfig( fmc_NandConfig_t * const config )
     config->DataWidth                = FMC_DATA_WIDTH_16;
     config->EccEnable                = FMC_FUNCTION_ACTIVE;
     config->EccPageSize              = FMC_ECC_PAGE_SIZE_512;
-    config->CommonTiming.Setup_ns    = UT_FMC_NAND_C_SETUP_NS;
-    config->CommonTiming.Wait_ns     = UT_FMC_NAND_C_WAIT_NS;
-    config->CommonTiming.Hold_ns     = UT_FMC_NAND_C_HOLD_NS;
-    config->CommonTiming.HiZ_ns      = UT_FMC_NAND_C_HIZ_NS;
-    config->AttributeTiming.Setup_ns = UT_FMC_ONE_CYCLE_NS;
-    config->AttributeTiming.Wait_ns  = UT_FMC_NAND_A_WAIT_NS;
-    config->AttributeTiming.Hold_ns  = UT_FMC_ONE_CYCLE_NS;
-    config->AttributeTiming.HiZ_ns   = UT_FMC_ONE_CYCLE_NS;
-    config->AleToReDelay_ns          = UT_FMC_NAND_ALE_NS;
+    config->CommonTiming.SetupNs     = UT_FMC_NAND_C_SETUP_NS;
+    config->CommonTiming.WaitNs      = UT_FMC_NAND_C_WAIT_NS;
+    config->CommonTiming.HoldNs      = UT_FMC_NAND_C_HOLD_NS;
+    config->CommonTiming.HiZNs       = UT_FMC_NAND_C_HIZ_NS;
+    config->AttributeTiming.SetupNs  = UT_FMC_ONE_CYCLE_NS;
+    config->AttributeTiming.WaitNs   = UT_FMC_NAND_A_WAIT_NS;
+    config->AttributeTiming.HoldNs   = UT_FMC_ONE_CYCLE_NS;
+    config->AttributeTiming.HiZNs    = UT_FMC_ONE_CYCLE_NS;
+    config->AleToReDelayNs           = UT_FMC_NAND_ALE_NS;
 }
 
 
@@ -748,7 +748,7 @@ void setUp( void )
     TEST_ASSERT_EQUAL( REGMEM_REQUEST_OK, RegMem_Reset() );
 
     utFmc_BusClk       = UT_FMC_HCLK_200MHZ;
-    utFmc_Isr          = NULL;
+    utFmc_Isr          = FMC_NULL_PTR;
     utFmc_GpioCnt      = 0u;
     utFmc_GpioResult   = GPIO_REQUEST_OK;
     utFmc_NandEventCnt = 0u;
@@ -1138,9 +1138,9 @@ void Ut_Fmc_Get_NorSramRegs_MultiplexedNor8Bit_MapsTimes( void )
     config.MemoryType       = FMC_MEMORY_NOR;
     config.DataWidth        = FMC_DATA_WIDTH_8;
     config.AddressDataMux   = FMC_FUNCTION_ACTIVE;
-    config.AddressSetup_ns  = 0u;
-    config.AddressHold_ns   = UT_FMC_ADDHLD_NS;
-    config.BusTurnaround_ns = UT_FMC_TURN_NS;
+    config.AddressSetupNs   = 0u;
+    config.AddressHoldNs    = UT_FMC_ADDHLD_NS;
+    config.BusTurnaroundNs  = UT_FMC_TURN_NS;
 
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
     TEST_ASSERT_EQUAL_HEX32( ( ( UT_FMC_MTYP_NOR_FIELD << FMC_BCRx_MTYP_Pos ) | FMC_BCRx_MUXEN | FMC_BCRx_FACCEN |
@@ -1167,7 +1167,7 @@ void Ut_Fmc_Get_NorSramRegs_PsramZeroAddressSetup_RaisedToOneCycle( void )
     fmc_NorSramRegs_t   regs;
 
     UtFmc_Get_SramConfig( &config );
-    config.AddressSetup_ns = 0u;
+    config.AddressSetupNs  = 0u;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
     TEST_ASSERT_EQUAL_HEX32( UT_FMC_BTR( 0u, 1u, UT_FMC_DATAST_CYC, 0u, 0u, 0u, 0u, 0u ), regs.Btr );
 
@@ -1201,10 +1201,10 @@ void Ut_Fmc_Get_NorSramRegs_ExtendedMode_MapsWriteTiming( void )
     UtFmc_Get_SramConfig( &config );
     config.ExtendedMode                  = FMC_FUNCTION_ACTIVE;
     config.AccessMode                    = FMC_ACCESS_MODE_B;
-    config.WriteTiming.AddressSetup_ns   = UT_FMC_WR_ADDSET_NS;
-    config.WriteTiming.DataSetup_ns      = UT_FMC_WR_DATAST_NS;
-    config.WriteTiming.DataHold_ns       = UT_FMC_DATAHLD_NS;
-    config.WriteTiming.BusTurnaround_ns  = UT_FMC_TURN_NS;
+    config.WriteTiming.AddressSetupNs    = UT_FMC_WR_ADDSET_NS;
+    config.WriteTiming.DataSetupNs       = UT_FMC_WR_DATAST_NS;
+    config.WriteTiming.DataHoldNs        = UT_FMC_DATAHLD_NS;
+    config.WriteTiming.BusTurnaroundNs   = UT_FMC_TURN_NS;
 
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
     TEST_ASSERT_EQUAL_HEX32( ( ( UT_FMC_MWID_16_FIELD << FMC_BCRx_MWID_Pos ) | FMC_BCRx_EXTMOD | FMC_BCRx_WREN ),
@@ -1244,10 +1244,10 @@ void Ut_Fmc_Get_NorSramRegs_AccessModeD_RaisesAddressSetup( void )
     fmc_NorSramRegs_t   regs;
 
     UtFmc_Get_SramConfig( &config );
-    config.AddressSetup_ns = 0u;
+    config.AddressSetupNs  = 0u;
     config.ExtendedMode    = FMC_FUNCTION_ACTIVE;
     config.AccessMode      = FMC_ACCESS_MODE_D;
-    config.WriteTiming.DataSetup_ns = UT_FMC_WR_DATAST_NS;
+    config.WriteTiming.DataSetupNs  = UT_FMC_WR_DATAST_NS;
 
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
     TEST_ASSERT_EQUAL_HEX32( UT_FMC_BTR( 1u, 1u, UT_FMC_DATAST_CYC, 0u, 0u, 0u, UT_FMC_ACCMOD_D_FIELD, 0u ), regs.Btr );
@@ -1322,7 +1322,7 @@ void Ut_Fmc_Get_NorSramRegs_ProtectNblAsyncWaitCounter_MapsBits( void )
     UtFmc_Get_SramConfig( &config );
     config.WriteProtect     = FMC_FUNCTION_ACTIVE;
     config.AsyncWait        = FMC_FUNCTION_ACTIVE;
-    config.ByteLaneSetup_ns = UT_FMC_NBL_NS;
+    config.ByteLaneSetupNs  = UT_FMC_NBL_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
     TEST_ASSERT_EQUAL_HEX32( ( ( UT_FMC_MWID_16_FIELD << FMC_BCRx_MWID_Pos ) | FMC_BCRx_ASYNCWAIT |
                                ( UT_FMC_NBL_CYC << FMC_BCRx_NBLSET_Pos ) ),
@@ -1330,7 +1330,7 @@ void Ut_Fmc_Get_NorSramRegs_ProtectNblAsyncWaitCounter_MapsBits( void )
 
     UtFmc_Get_SramConfig( &config );
     config.MemoryType          = FMC_MEMORY_PSRAM;
-    config.ChipSelectMaxLow_ns = UT_FMC_CS_NS;
+    config.ChipSelectMaxLowNs  = UT_FMC_CS_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
     TEST_ASSERT_EQUAL( FMC_FUNCTION_ACTIVE, regs.CsCounter );
     TEST_ASSERT_EQUAL_UINT32( UT_FMC_CS_CYC, regs.CsCount );
@@ -1389,38 +1389,38 @@ void Ut_Fmc_Get_NorSramRegs_TimeAboveField_ReturnsError( void )
     fmc_NorSramRegs_t   regs;
 
     UtFmc_Get_SramConfig( &config );
-    config.DataSetup_ns = UT_FMC_DATAST_TOO_LONG_NS;
+    config.DataSetupNs  = UT_FMC_DATAST_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_SramConfig( &config );
-    config.AddressSetup_ns = UT_FMC_ADDSET_TOO_LONG_NS;
+    config.AddressSetupNs  = UT_FMC_ADDSET_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_SramConfig( &config );
-    config.BusTurnaround_ns = UT_FMC_TURN_TOO_LONG_NS;
+    config.BusTurnaroundNs  = UT_FMC_TURN_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_SramConfig( &config );
-    config.DataHold_ns = UT_FMC_DATAHLD_TOO_LONG_NS;
+    config.DataHoldNs  = UT_FMC_DATAHLD_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_SramConfig( &config );
-    config.ByteLaneSetup_ns = UT_FMC_NBL_TOO_LONG_NS;
+    config.ByteLaneSetupNs  = UT_FMC_NBL_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_SramConfig( &config );
     config.ExtendedMode                = FMC_FUNCTION_ACTIVE;
-    config.WriteTiming.DataSetup_ns    = UT_FMC_WR_DATAST_NS;
-    config.WriteTiming.DataHold_ns     = UT_FMC_DATAHLD_WR_TOO_LONG_NS;
+    config.WriteTiming.DataSetupNs     = UT_FMC_WR_DATAST_NS;
+    config.WriteTiming.DataHoldNs      = UT_FMC_DATAHLD_WR_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_PsramConfig( &config );
-    config.ClockPeriod_ns = UT_FMC_CLKPER_TOO_LONG_NS;
+    config.ClockPeriodNs  = UT_FMC_CLKPER_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_PsramConfig( &config );
     config.BurstAccess         = FMC_FUNCTION_INACTIVE;
-    config.ChipSelectMaxLow_ns = UT_FMC_CS_TOO_LONG_NS;
+    config.ChipSelectMaxLowNs  = UT_FMC_CS_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 #else
     TEST_PASS_MESSAGE( UT_FMC_NO_FMC_MSG );
@@ -1473,11 +1473,11 @@ void Ut_Fmc_Get_NorSramRegs_LargestTimes_Accepted( void )
     fmc_NorSramRegs_t   regs;
 
     UtFmc_Get_SramConfig( &config );
-    config.DataSetup_ns     = UT_FMC_DATAST_MAX_NS;
-    config.AddressSetup_ns  = UT_FMC_ADDSET_MAX_NS;
-    config.BusTurnaround_ns = UT_FMC_TURN_MAX_NS;
-    config.DataHold_ns      = UT_FMC_DATAHLD_NS;
-    config.ByteLaneSetup_ns = UT_FMC_DATAHLD_NS;
+    config.DataSetupNs      = UT_FMC_DATAST_MAX_NS;
+    config.AddressSetupNs   = UT_FMC_ADDSET_MAX_NS;
+    config.BusTurnaroundNs  = UT_FMC_TURN_MAX_NS;
+    config.DataHoldNs       = UT_FMC_DATAHLD_NS;
+    config.ByteLaneSetupNs  = UT_FMC_DATAHLD_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
     TEST_ASSERT_EQUAL_UINT32( ( FMC_BTRx_DATAST_Msk >> FMC_BTRx_DATAST_Pos ),
                               ( ( regs.Btr & FMC_BTRx_DATAST_Msk ) >> FMC_BTRx_DATAST_Pos ) );
@@ -1528,7 +1528,7 @@ void Ut_Fmc_Get_NorSramRegs_InvalidCombination_ReturnsError( void )
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_SramConfig( &config );
-    config.ChipSelectMaxLow_ns = UT_FMC_CS_NS;
+    config.ChipSelectMaxLowNs  = UT_FMC_CS_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NorSramRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_SramConfig( &config );
@@ -1787,7 +1787,7 @@ void Ut_Fmc_Init_BankConfigRejected_DeinitializesAndReturnsError( void )
 
     UtFmc_Setup_Mocks();
     UtFmc_Get_SramConfig( &sram );
-    sram.DataSetup_ns = UT_FMC_DATAST_TOO_LONG_NS;
+    sram.DataSetupNs  = UT_FMC_DATAST_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Get_DefaultConfig( &config ) );
     config.NorSramConfig[0] = &sram;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Init( &config ) );
@@ -1911,7 +1911,7 @@ void Ut_Fmc_Set_NorSramConfig_InvalidParameterOrState_ReturnsErrorNoWrite( void 
     utFmc_BusClk = 0u;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Set_NorSramConfig( FMC_BANK_NOR_PSRAM_2, &sram ) );
     utFmc_BusClk = UT_FMC_HCLK_200MHZ;
-    sram.DataSetup_ns = UT_FMC_DATAST_TOO_LONG_NS;
+    sram.DataSetupNs  = UT_FMC_DATAST_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Set_NorSramConfig( FMC_BANK_NOR_PSRAM_2, &sram ) );
     TEST_ASSERT_EQUAL_HEX32( 0u, FMC_Bank1_R->BTCR[UT_FMC_BTCR_BTR2] );
 #else
@@ -1960,19 +1960,19 @@ void Ut_Fmc_Set_NorSramConfig_ChipSelectCounter_CommonCountChecked( void )
     UtFmc_Init_Default();
     UtFmc_Get_SramConfig( &psram );
     psram.MemoryType          = FMC_MEMORY_PSRAM;
-    psram.ChipSelectMaxLow_ns = UT_FMC_CS_NS;
+    psram.ChipSelectMaxLowNs  = UT_FMC_CS_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Set_NorSramConfig( FMC_BANK_NOR_PSRAM_1, &psram ) );
     TEST_ASSERT_EQUAL_HEX32( ( ( UT_FMC_CS_CYC << FMC_PCSCNTR_CSCOUNT_Pos ) | FMC_PCSCNTR_CNTB1EN ),
                              FMC_Bank1_R->PCSCNTR );
 
-    psram.ChipSelectMaxLow_ns = UT_FMC_CS2_NS;
+    psram.ChipSelectMaxLowNs  = UT_FMC_CS2_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Set_NorSramConfig( FMC_BANK_NOR_PSRAM_2, &psram ) );
-    psram.ChipSelectMaxLow_ns = UT_FMC_CS_NS;
+    psram.ChipSelectMaxLowNs  = UT_FMC_CS_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Set_NorSramConfig( FMC_BANK_NOR_PSRAM_2, &psram ) );
     TEST_ASSERT_EQUAL_HEX32( ( FMC_PCSCNTR_CNTB1EN | FMC_PCSCNTR_CNTB2EN ),
                              ( FMC_Bank1_R->PCSCNTR & UT_FMC_CNTBEN_MASK ) );
 
-    psram.ChipSelectMaxLow_ns = 0u;
+    psram.ChipSelectMaxLowNs  = 0u;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Set_NorSramConfig( FMC_BANK_NOR_PSRAM_1, &psram ) );
     TEST_ASSERT_EQUAL_HEX32( FMC_PCSCNTR_CNTB2EN, ( FMC_Bank1_R->PCSCNTR & UT_FMC_CNTBEN_MASK ) );
 #else
@@ -2342,7 +2342,7 @@ void Ut_Fmc_Get_SdramCycles_ExampleTimes_ConvertedAndTwrRaised( void )
     TEST_ASSERT_EQUAL_UINT32( UT_FMC_SDRAM_TIME_2CYC, cycles.RowPrecharge );
     TEST_ASSERT_EQUAL_UINT32( UT_FMC_SDRAM_TIME_2CYC, cycles.RowToColumn );
 
-    config.WriteRecoveryTime_ns = UT_FMC_TWR_LONG_NS;
+    config.WriteRecoveryTimeNs  = UT_FMC_TWR_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_SdramCycles( &config, UT_FMC_HCLK_200MHZ, &cycles ) );
     TEST_ASSERT_EQUAL_UINT32( UT_FMC_TWR_LONG_CYC, cycles.WriteRecovery );
 #else
@@ -2391,11 +2391,11 @@ void Ut_Fmc_Get_SdramCycles_InvalidConfig_ReturnsError( void )
     fmc_SdramCycles_t cycles;
 
     UtFmc_Get_SdramConfig( &config );
-    config.ExitSelfRefreshDelay_ns = UT_FMC_TXSR_TOO_LONG_NS;
+    config.ExitSelfRefreshDelayNs  = UT_FMC_TXSR_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_SdramCycles( &config, UT_FMC_HCLK_200MHZ, &cycles ) );
 
     UtFmc_Get_SdramConfig( &config );
-    config.LoadToActiveDelay_ns = UT_FMC_TMRD_TOO_LONG_NS;
+    config.LoadToActiveDelayNs  = UT_FMC_TMRD_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_SdramCycles( &config, UT_FMC_HCLK_200MHZ, &cycles ) );
 
     UtFmc_Get_SdramConfig( &config );
@@ -2676,8 +2676,8 @@ void Ut_Fmc_Set_SdramConfig_TwoBanks_CommonCheckedSharedTimingsMerged( void )
     TEST_ASSERT_EQUAL_HEX32( UT_FMC_SDTR_RESET, FMC_Bank5_6_R->SDTR[1] );
 
     second.ClockDivider            = FMC_SDRAM_CLOCK_DIV_2;
-    second.ExitSelfRefreshDelay_ns = UT_FMC_TXSR_BANK2_NS;
-    second.RpDelay_ns              = UT_FMC_TRP_BANK2_NS;
+    second.ExitSelfRefreshDelayNs  = UT_FMC_TXSR_BANK2_NS;
+    second.RpDelayNs               = UT_FMC_TRP_BANK2_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Set_SdramConfig( FMC_BANK_SDRAM_2, &second ) );
     TEST_ASSERT_EQUAL_HEX32( UT_FMC_SDTR( 0u,
                                           UT_FMC_TXSR_BANK2_FIELD,
@@ -2728,7 +2728,7 @@ void Ut_Fmc_Set_SdramConfig_InvalidParameterOrState_ReturnsErrorNoWrite( void )
     utFmc_BusClk = 0u;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Set_SdramConfig( FMC_BANK_SDRAM_1, &config ) );
     utFmc_BusClk = UT_FMC_HCLK_200MHZ;
-    config.RefreshPeriod_ms = UT_FMC_PERIOD_SHORT_MS;
+    config.RefreshPeriodMs  = UT_FMC_PERIOD_SHORT_MS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Set_SdramConfig( FMC_BANK_SDRAM_1, &config ) );
     TEST_ASSERT_EQUAL_HEX32( 0u, FMC_Bank5_6_R->SDCR[0] );
 #else
@@ -3165,8 +3165,8 @@ void Ut_Fmc_Get_NandRegs_OptionsAndDelays_MapsBits( void )
     config.ReadyRisingIrq  = FMC_FUNCTION_ACTIVE;
     config.ReadyFallingIrq = FMC_FUNCTION_ACTIVE;
     config.ReadyHighIrq    = FMC_FUNCTION_ACTIVE;
-    config.CleToReDelay_ns = UT_FMC_NAND_ALE_NS;
-    config.AleToReDelay_ns = UT_FMC_ONE_CYCLE_NS;
+    config.CleToReDelayNs  = UT_FMC_NAND_ALE_NS;
+    config.AleToReDelayNs  = UT_FMC_ONE_CYCLE_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NandRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
     TEST_ASSERT_EQUAL_HEX32( ( ( (uint32_t)FMC_ECC_PAGE_SIZE_512 << FMC_PCR_ECCPS_Pos ) |
                                ( UT_FMC_NAND_TAR_FIELD << FMC_PCR_TCLR_Pos ) |
@@ -3174,6 +3174,36 @@ void Ut_Fmc_Get_NandRegs_OptionsAndDelays_MapsBits( void )
                                FMC_PCR_PTYP ),
                              regs.Pcr );
     TEST_ASSERT_EQUAL_HEX32( ( FMC_SR_IREN | FMC_SR_IFEN | FMC_SR_ILEN ), regs.Sr );
+#else
+    TEST_PASS_MESSAGE( UT_FMC_NO_FMC_MSG );
+#endif /* FMC_Bank1_R */
+}
+
+
+/**
+ * \brief   FmcPriv_Get_NandRegs() applies the workaround of the erratum "Wrong data read from a busy NAND memory"
+ *          (ES0565 2.4.2, ES0621 2.3.2): MEMSET is never 0x00.
+ *
+ * \par Expected results
+ * - A setup time of the common space of 0 ns and of 5 ns (1 cycle): MEMSET 1 (2 cycles).
+ * - The setup time of the attribute space of 0 ns: ATTSET 0 (the erratum names MEMSET only).
+ */
+void Ut_Fmc_Get_NandRegs_ShortCommonSetup_MemsetAboveZero( void )
+{
+#if defined(FMC_Bank1_R)
+    fmc_NandConfig_t config;
+    fmc_NandRegs_t   regs;
+
+    UtFmc_Get_NandConfig( &config );
+    config.CommonTiming.SetupNs     = 0u;
+    config.AttributeTiming.SetupNs  = 0u;
+    TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NandRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
+    TEST_ASSERT_EQUAL_UINT32( UT_FMC_NAND_C_SETUP_FIELD, ( ( regs.Pmem & FMC_PMEM_MEMSET ) >> FMC_PMEM_MEMSET_Pos ) );
+    TEST_ASSERT_EQUAL_UINT32( 0u, ( ( regs.Patt & FMC_PATT_ATTSET ) >> FMC_PATT_ATTSET_Pos ) );
+
+    config.CommonTiming.SetupNs  = UT_FMC_ONE_CYCLE_NS;
+    TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NandRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
+    TEST_ASSERT_EQUAL_UINT32( UT_FMC_NAND_C_SETUP_FIELD, ( ( regs.Pmem & FMC_PMEM_MEMSET ) >> FMC_PMEM_MEMSET_Pos ) );
 #else
     TEST_PASS_MESSAGE( UT_FMC_NO_FMC_MSG );
 #endif /* FMC_Bank1_R */
@@ -3209,20 +3239,20 @@ void Ut_Fmc_Get_NandRegs_InvalidInput_ReturnsError( void )
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NandRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_NandConfig( &config );
-    config.CommonTiming.Setup_ns = UT_FMC_NAND_SETUP_TOO_LONG_NS;
+    config.CommonTiming.SetupNs  = UT_FMC_NAND_SETUP_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NandRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
-    config.CommonTiming.Setup_ns = ( UT_FMC_NAND_SETUP_TOO_LONG_NS - UT_FMC_ONE_CYCLE_NS );
+    config.CommonTiming.SetupNs  = ( UT_FMC_NAND_SETUP_TOO_LONG_NS - UT_FMC_ONE_CYCLE_NS );
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, FmcPriv_Get_NandRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_NandConfig( &config );
-    config.AttributeTiming.Hold_ns = UT_FMC_NAND_HOLD_TOO_LONG_NS;
+    config.AttributeTiming.HoldNs  = UT_FMC_NAND_HOLD_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NandRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 
     UtFmc_Get_NandConfig( &config );
-    config.AleToReDelay_ns = UT_FMC_NAND_ALE_TOO_LONG_NS;
+    config.AleToReDelayNs  = UT_FMC_NAND_ALE_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NandRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
     UtFmc_Get_NandConfig( &config );
-    config.CleToReDelay_ns = UT_FMC_NAND_ALE_TOO_LONG_NS;
+    config.CleToReDelayNs  = UT_FMC_NAND_ALE_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, FmcPriv_Get_NandRegs( &config, UT_FMC_HCLK_200MHZ, &regs ) );
 #else
     TEST_PASS_MESSAGE( UT_FMC_NO_FMC_MSG );
@@ -3307,7 +3337,7 @@ void Ut_Fmc_Set_NandConfig_InvalidParameterOrState_ReturnsErrorNoWrite( void )
     config.DataWidth = (fmc_DataWidth_t)UT_FMC_WIDTH_INVALID;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Set_NandConfig( &config ) );
     UtFmc_Get_NandConfig( &config );
-    config.CommonTiming.Setup_ns = UT_FMC_NAND_SETUP_TOO_LONG_NS;
+    config.CommonTiming.SetupNs  = UT_FMC_NAND_SETUP_TOO_LONG_NS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Set_NandConfig( &config ) );
     TEST_ASSERT_EQUAL_HEX32( 0u, FMC_Bank3_R->PMEM );
     TEST_ASSERT_EQUAL_HEX32( 0u, FMC_Bank3_R->PATT );

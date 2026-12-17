@@ -151,9 +151,9 @@ fmc_SdramConfig_t sdram =
 {
     .ColumnBits = 9u,  .RowBits = 13u,  .DataWidth = FMC_DATA_WIDTH_16,  .InternalBanks = 4u,
     .CasLatency = FMC_CAS_LATENCY_3,
-    .LoadToActiveDelay_ns = 14u, .ExitSelfRefreshDelay_ns = 70u, .SelfRefreshTime_ns = 42u,
-    .RowCycleDelay_ns = 63u,     .WriteRecoveryTime_ns = 14u,    .RpDelay_ns = 14u, .RcdDelay_ns = 14u,
-    .RefreshPeriod_ms = 64u,     .RefreshRows = 8192u,
+    .LoadToActiveDelayNs  = 14u, .ExitSelfRefreshDelayNs  = 70u, .SelfRefreshTimeNs  = 42u,
+    .RowCycleDelayNs  = 63u,     .WriteRecoveryTimeNs  = 14u,    .RpDelayNs  = 14u, .RcdDelayNs  = 14u,
+    .RefreshPeriodMs  = 64u,     .RefreshRows = 8192u,
 };
 fmc_Address_t     sdramBase = 0u;
 
@@ -169,7 +169,7 @@ fmc_Address_t     sdramBase = 0u;
 ```c
 fmc_NorSramConfig_t lcd =
 {
-    .MemoryType = FMC_MEMORY_SRAM, .DataWidth = FMC_DATA_WIDTH_16, .AddressSetup_ns = 10u, .DataSetup_ns = 30u,
+    .MemoryType = FMC_MEMORY_SRAM, .DataWidth = FMC_DATA_WIDTH_16, .AddressSetupNs  = 10u, .DataSetupNs  = 30u,
 };
 
 (void)Fmc_Set_NorSramConfig( FMC_BANK_NOR_PSRAM_1, &lcd );
@@ -270,8 +270,9 @@ target_link_libraries( User_Lib PRIVATE Fmc_Lib )
 ## STM32H5 implementation
 
 Branch `Dev/STM32H5`, library `Fmc_Lib`. Status: the NOR / PSRAM / SRAM banks, the interrupt and the pins (`Fmc.c`), the SDRAM
-banks (`Fmc_Sdram.c`) and the NAND bank with the ECC (`Fmc_Nand.c`) are implemented. The unit tests (73 cases) pass on all 12 lines;
-the integration tests are only compiled and linked (STM32H503, STM32H563), nothing was run on hardware.
+banks (`Fmc_Sdram.c`) and the NAND bank with the ECC (`Fmc_Nand.c`) are implemented. The unit tests (74 cases) pass on all 12 lines;
+the integration tests ran on NUCLEO-H563ZI and NUCLEO-H533RE (6 pass, the 3 tests of the memory fixtures are ignored, no board has an
+external memory) and NUCLEO-H503RB (no FMC, every test but the version is ignored).
 
 ### Device lines
 
@@ -327,9 +328,9 @@ the bus clock `HCLK`, read from the Rcc module (`RCC_PERIPH_FMC`).
   auto-refresh must reach both devices simultaneously): clock enable, power-up delay, precharge all, 8 auto-refresh cycles, load of the mode
   register of each bank (burst length 1, sequential, the CAS latency of the bank, standard operation, single location write), refresh count.
   Every wait for the controller is a bounded loop on `FMC_SDSR.BUSY`. The power-up delay is a time requirement of the memory, not a flag of
-  the controller: it is a busy loop derived from the bus clock (never shorter than requested), at least 100 us (`PowerUpDelay_us` of the
+  the controller: it is a busy loop derived from the bus clock (never shorter than requested), at least 100 us (`PowerUpDelayUs` of the
   configuration extends it).
-- Refresh: `COUNT = floor( RefreshPeriod_ms * SDRAM clock / RefreshRows / 1000 ) - 20` (rounded down, the safety margin of the reference
+- Refresh: `COUNT = floor( RefreshPeriodMs * SDRAM clock / RefreshRows / 1000 ) - 20` (rounded down, the safety margin of the reference
   manual), decreased by one when it equals the sum of the timings plus four cycles (RM0481 note); `Fmc_Set_SdramRefreshRate` writes it
   again. The refresh error interrupt is enabled when the event mode is `FMC_EVENT_MODE_ISR` and a refresh error or error callback exists, in
   `FMC_EVENT_MODE_POLL` `Fmc_Task` reads and clears the flag.
@@ -359,6 +360,17 @@ the bus clock `HCLK`, read from the Rcc module (`RCC_PERIPH_FMC`).
   signal is high) and the ECC bit widths of the reference manual table (the text of the table is damaged in the extracted manual and the
   widths are taken from its pattern); both need a board.
 
+### Device errata
+
+The FMC items of the errata sheets ES0565 Rev 7 (STM32H562 / H563 / H573) and ES0621 Rev 2 (STM32H523 / H533); the errata
+sheets of STM32H543 / H553 and of the H5E / H5F lines were not available:
+
+| Erratum | Section | Handling |
+|---|---|---|
+| Wrong data read from a busy NAND memory | ES0565 2.4.2, ES0621 2.3.2 | Workaround applied: the setup time of the common memory space is at least 2 bus clock cycles (`MEMSET` at least `0x01`), a shorter time is raised. |
+| Dummy read cycles inserted when reading synchronous memories | ES0565 2.4.1, ES0621 2.3.1 | Documented: two extra reads at the end of a synchronous burst, no functional failure; a memory with read side effects (a FIFO) is not read with the burst. |
+| CTB1, CTB2, MODE[2:0] write-only bitfields in FMC_SDCMR | ES0565 2.4.3, ES0621 2.3.3 | Documentation error: the module writes `FMC_SDCMR` and never verifies it by read-back. |
+
 ### Notes and deviations from the specification
 
 - The specification table lists no FMC on STM32H543 / H553. The CMSIS device headers, the STM32CubeMX database and RM0481 have the FMC
@@ -367,7 +379,7 @@ the bus clock `HCLK`, read from the Rcc module (`RCC_PERIPH_FMC`).
   above the register field is rejected.
 - A configuration field is a list or a typed value: `ColumnBits`, `RowBits`, `InternalBanks`, `DataWidth` and `CasLatency` are lists whose
   items carry the number (`FMC_SDRAM_COLUMN_BITS_9 = 9u`), so a plain number from the specification example is accepted when it is an item.
-- `fmc_NorSramConfig_t` adds `DataHold_ns`, `ByteLaneSetup_ns`, `ChipSelectMaxLow_ns` and `WriteTiming` (the separate write timing of the
+- `fmc_NorSramConfig_t` adds `DataHoldNs`, `ByteLaneSetupNs`, `ChipSelectMaxLowNs` and `WriteTiming` (the separate write timing of the
   extended mode); a zero-initialized structure selects the safe defaults (SRAM, writes enabled, asynchronous, no wait signal).
 - `fmc_Config_t` holds the pointers of the bank configurations to apply at the start; they are read by `Fmc_Init` only. The banks are
   configured, not activated: `Fmc_Set_BankActive` enables a bank.
@@ -375,7 +387,7 @@ the bus clock `HCLK`, read from the Rcc module (`RCC_PERIPH_FMC`).
   `Fmc_Set_BankActive`.
 - The SDRAM clock divider list is `FMC_SDRAM_CLOCK_DIV_2` (default, value 0), `_3` and `_1` (the controller of STM32H5 also allows the
   bus clock itself, the specification names `/ 2` and `/ 3`). `Fmc_Set_SdramRefreshRate` takes the refresh period and the number of
-  rows, `Fmc_Set_SdramCommand` takes a command structure (`fmc_SdramCommand_t`); the configuration adds `PowerUpDelay_us`.
+  rows, `Fmc_Set_SdramCommand` takes a command structure (`fmc_SdramCommand_t`); the configuration adds `PowerUpDelayUs`.
 - `Fmc_Set_BankWriteProtection` takes the protection state as a second parameter and also protects a NOR / PSRAM / SRAM bank (`WREN`).
 - The pins: `fmc_AddressPin_t`, `fmc_DataPin_t`, `fmc_ControlPin_t`, `fmc_SdramPin_t` list every valid pad (128 items). The multiplexed
   `FMC_DA0` .. `FMC_DA15` are the pads of `FMC_D0` .. `FMC_D15` and have no list of their own; `FMC_NBL0` .. `FMC_NBL3` (also the SDRAM

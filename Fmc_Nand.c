@@ -14,6 +14,11 @@
  * FMC, every exported function checks the CMSIS macro (defined(FMC_Bank1_R)) and only returns
  * FMC_REQUEST_ERROR.
  *
+ * Device erratum "Wrong data read from a busy NAND memory" (ES0565 Rev 7 2.4.2, ES0621 Rev 2 2.3.2): with
+ * MEMSET = 0x00 (or ATTHOLD = 0x00 / 0x01) the controller might miss the busy signal and sample wrong data.
+ * The workaround is applied: the setup time of the common memory space is at least two bus clock cycles
+ * (MEMSET at least 0x01), a shorter time is raised.
+ *
  */
 /* ============================== INCLUDES ================================== */
 #include "Fmc.h"                            /* Own private declarations       */
@@ -26,6 +31,11 @@
 
 /** \brief Smallest setup time (MEMSET / ATTSET) in cycles, the register holds the cycles minus this value */
 #define FMC_NAND_SET_CYCLES_MIN             ( 1u )
+
+/** \brief Smallest setup time of the common memory space (MEMSET) in cycles: MEMSET = 0x00 is avoided, the controller
+ *         might miss the busy signal and sample wrong data (erratum "Wrong data read from a busy NAND memory": ES0565
+ *         2.4.2, ES0621 2.3.2; workaround MEMSET above 0x00) */
+#define FMC_NAND_MEMSET_CYCLES_MIN          ( 2u )
 
 /** \brief Largest setup time (MEMSET / ATTSET) in cycles */
 #define FMC_NAND_SET_CYCLES_MAX             ( 255u )
@@ -112,8 +122,11 @@ typedef struct
 
 /* =========================== LOCAL VARIABLES ============================== */
 
-/** \brief Limits of the setup time in cycles of the bus clock */
+/** \brief Limits of the setup time of the attribute memory space in cycles of the bus clock */
 static const fmc_PhaseLimit_t fmc_LimNandSet = { FMC_NAND_SET_CYCLES_MIN, FMC_NAND_SET_CYCLES_MAX };
+
+/** \brief Limits of the setup time of the common memory space in cycles of the bus clock (busy NAND erratum) */
+static const fmc_PhaseLimit_t fmc_LimNandMemSet = { FMC_NAND_MEMSET_CYCLES_MIN, FMC_NAND_SET_CYCLES_MAX };
 
 /** \brief Limits of the wait time in cycles of the bus clock */
 static const fmc_PhaseLimit_t fmc_LimNandWait = { FMC_NAND_WAIT_CYCLES_MIN, FMC_NAND_WAIT_CYCLES_MAX };
@@ -198,14 +211,16 @@ static fmc_RequestState_t FmcPriv_Check_NandConfig( const fmc_NandConfig_t * con
 /**
  * \brief Converts the timing of one memory space to the register field values.
  *
- * \param timing [in]  : Timing in nanoseconds.
- * \param clock  [in]  : Clock of the controller (the bus clock).
- * \param space  [out] : Pointer receiving the register field values.
+ * \param timing   [in]  : Timing in nanoseconds.
+ * \param clock    [in]  : Clock of the controller (the bus clock).
+ * \param setLimit [in]  : Limits of the setup time of the memory space.
+ * \param space    [out] : Pointer receiving the register field values.
  *
  * \return FMC_REQUEST_OK on success, FMC_REQUEST_ERROR when a time needs more cycles than its field holds.
  */
 static fmc_RequestState_t FmcPriv_Get_NandSpace( const fmc_NandTiming_t * const timing,
                                                  const fmc_Clock_t * const clock,
+                                                 const fmc_PhaseLimit_t * const setLimit,
                                                  fmc_NandSpace_t * const space )
 {
     fmc_RequestState_t retState = FMC_REQUEST_ERROR;
@@ -215,10 +230,10 @@ static fmc_RequestState_t FmcPriv_Get_NandSpace( const fmc_NandTiming_t * const 
     fmc_CycleCnt_t     hizCycles  = 0u;
     const fmc_Phase_t  phases[] =
     {
-        { timing->Setup_ns, &fmc_LimNandSet,  &setCycles  }, /**< MEMSET / ATTSET   */
-        { timing->Wait_ns,  &fmc_LimNandWait, &waitCycles }, /**< MEMWAIT / ATTWAIT */
-        { timing->Hold_ns,  &fmc_LimNandHold, &holdCycles }, /**< MEMHOLD / ATTHOLD */
-        { timing->HiZ_ns,   &fmc_LimNandHiz,  &hizCycles  }, /**< MEMHIZ / ATTHIZ   */
+        { timing->SetupNs, setLimit,         &setCycles  }, /**< MEMSET / ATTSET   */
+        { timing->WaitNs,  &fmc_LimNandWait, &waitCycles }, /**< MEMWAIT / ATTWAIT */
+        { timing->HoldNs,  &fmc_LimNandHold, &holdCycles }, /**< MEMHOLD / ATTHOLD */
+        { timing->HiZNs,   &fmc_LimNandHiz,  &hizCycles  }, /**< MEMHIZ / ATTHIZ   */
     };
     const fmc_RequestState_t phaseState = FmcPriv_Get_Phases( clock, phases, FMC_PHASE_CNT( phases ) );
 
@@ -408,9 +423,11 @@ fmc_RequestState_t FmcPriv_Get_NandRegs( const fmc_NandConfig_t * const config,
         const fmc_RequestState_t checkState = FmcPriv_Check_NandConfig( config );
         const fmc_RequestState_t commonState = FmcPriv_Get_NandSpace( &( config->CommonTiming ),
                                                                       &clock,
+                                                                      &fmc_LimNandMemSet,
                                                                       &common );
         const fmc_RequestState_t attrState   = FmcPriv_Get_NandSpace( &( config->AttributeTiming ),
                                                                       &clock,
+                                                                      &fmc_LimNandSet,
                                                                       &attribute );
         fmc_RegValue_t           minSet      = common.Set;
         fmc_RequestState_t       aleState    = FMC_REQUEST_ERROR;
@@ -426,8 +443,8 @@ fmc_RequestState_t FmcPriv_Get_NandRegs( const fmc_NandConfig_t * const config,
             minSet = common.Set;
         }
 
-        aleState = FmcPriv_Get_NandDelay( config->AleToReDelay_ns, &clock, minSet, &aleField );
-        cleState = FmcPriv_Get_NandDelay( config->CleToReDelay_ns, &clock, minSet, &cleField );
+        aleState = FmcPriv_Get_NandDelay( config->AleToReDelayNs, &clock, minSet, &aleField );
+        cleState = FmcPriv_Get_NandDelay( config->CleToReDelayNs, &clock, minSet, &cleField );
 
         if( FMC_DATA_WIDTH_16 == config->DataWidth )
         {

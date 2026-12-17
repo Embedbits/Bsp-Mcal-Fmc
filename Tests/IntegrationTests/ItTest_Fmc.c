@@ -42,7 +42,10 @@
 #if defined(FMC_Bank1_R)
 static void ItFmc_Get_SramConfig( fmc_NorSramConfig_t * const config );
 static void ItFmc_Get_NandConfig( fmc_NandConfig_t * const config );
+#if defined(IT_FEATURE_FMC_SRAM) || \
+    !defined(IT_FIXTURE)
 static void ItFmc_Get_SramPins ( fmc_Config_t * const fmcConfig );
+#endif /* IT_FEATURE_FMC_SRAM */
 #endif /* FMC_Bank1_R */
 
 /* ========================= SYMBOLIC CONSTANTS ============================= */
@@ -131,9 +134,14 @@ static void ItFmc_Get_SramPins ( fmc_Config_t * const fmcConfig );
 /** Number of the control pins of the SRAM fixture */
 #define IT_FMC_SRAM_CONTROL_PIN_CNT           ( 5u )
 
+/** Smallest MEMSET field of the busy NAND erratum workaround (2 cycles) */
+#define IT_FMC_MEMSET_MIN_FIELD               ( 1u )
+
 /* ========================== LOCAL VARIABLES =============================== */
 
 #if defined(FMC_Bank1_R)
+#if defined(IT_FEATURE_FMC_SRAM) || \
+    !defined(IT_FIXTURE)
 
 /** Address pins of the SRAM fixture (A0 .. A5) */
 static const fmc_AddressPin_t itFmc_SramAddressPin[ IT_FMC_SRAM_ADDRESS_PIN_CNT ] =
@@ -184,6 +192,7 @@ static const fmc_ControlPin_t itFmc_SramControlPin[ IT_FMC_SRAM_CONTROL_PIN_CNT 
 #endif
 };
 
+#endif /* IT_FEATURE_FMC_SRAM */
 #endif /* FMC_Bank1_R */
 
 /* ============================= TEST SETUP ================================= */
@@ -213,8 +222,8 @@ static void ItFmc_Get_SramConfig( fmc_NorSramConfig_t * const config )
     (void)memset( config, 0, sizeof( fmc_NorSramConfig_t ) );
     config->MemoryType      = FMC_MEMORY_SRAM;
     config->DataWidth       = FMC_DATA_WIDTH_16;
-    config->AddressSetup_ns = IT_FMC_SRAM_ADDSET_NS;
-    config->DataSetup_ns    = IT_FMC_SRAM_DATAST_NS;
+    config->AddressSetupNs  = IT_FMC_SRAM_ADDSET_NS;
+    config->DataSetupNs     = IT_FMC_SRAM_DATAST_NS;
 }
 
 
@@ -229,16 +238,18 @@ static void ItFmc_Get_NandConfig( fmc_NandConfig_t * const config )
     config->DataWidth             = FMC_DATA_WIDTH_16;
     config->EccEnable             = FMC_FUNCTION_ACTIVE;
     config->EccPageSize           = FMC_ECC_PAGE_SIZE_512;
-    config->CommonTiming.Setup_ns = IT_FMC_NAND_SETUP_NS;
-    config->CommonTiming.Wait_ns  = IT_FMC_NAND_WAIT_NS;
-    config->CommonTiming.Hold_ns  = IT_FMC_NAND_HOLD_NS;
-    config->CommonTiming.HiZ_ns   = IT_FMC_NAND_HIZ_NS;
+    config->CommonTiming.SetupNs  = IT_FMC_NAND_SETUP_NS;
+    config->CommonTiming.WaitNs   = IT_FMC_NAND_WAIT_NS;
+    config->CommonTiming.HoldNs   = IT_FMC_NAND_HOLD_NS;
+    config->CommonTiming.HiZNs    = IT_FMC_NAND_HIZ_NS;
     config->AttributeTiming       = config->CommonTiming;
-    config->AleToReDelay_ns       = IT_FMC_NAND_DELAY_NS;
-    config->CleToReDelay_ns       = IT_FMC_NAND_DELAY_NS;
+    config->AleToReDelayNs        = IT_FMC_NAND_DELAY_NS;
+    config->CleToReDelayNs        = IT_FMC_NAND_DELAY_NS;
 }
 
 
+#if defined(IT_FEATURE_FMC_SRAM) || \
+    !defined(IT_FIXTURE)
 /**
  * \brief Sets the pins of the 16-bit SRAM fixture in the module configuration.
  *
@@ -259,6 +270,7 @@ static void ItFmc_Get_SramPins( fmc_Config_t * const fmcConfig )
         fmcConfig->ControlPin[idx] = itFmc_SramControlPin[idx];
     }
 }
+#endif /* IT_FEATURE_FMC_SRAM */
 
 #endif /* FMC_Bank1_R */
 
@@ -342,7 +354,7 @@ void It_Fmc_Set_NorSramConfig_TimeTooLong_ReturnsError( void )
     fmc_NorSramConfig_t sram;
 
     ItFmc_Get_SramConfig( &sram );
-    sram.DataSetup_ns = UINT32_MAX;
+    sram.DataSetupNs  = UINT32_MAX;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Get_DefaultConfig( &config ) );
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Init( &config ) );
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Set_NorSramConfig( FMC_BANK_NOR_PSRAM_1, &sram ) );
@@ -377,6 +389,32 @@ void It_Fmc_Nand_EccStartRead_EmptyFifoWithoutMemory( void )
     TEST_ASSERT_EQUAL_HEX32( 0u, ( ecc & IT_FMC_ECC_INVALID_MASK ) );
     TEST_ASSERT_EQUAL( FMC_REQUEST_ERROR, Fmc_Get_NandEcc( &ecc ) );
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Set_BankInactive( FMC_BANK_NAND ) );
+    TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Deinit() );
+#else
+    TEST_IGNORE_MESSAGE( IT_FMC_NO_FMC_MSG );
+#endif /* FMC_Bank1_R */
+}
+
+
+/**
+ * \brief The workaround of the erratum "Wrong data read from a busy NAND memory" (ES0565 2.4.2, ES0621 2.3.2)
+ *        reaches the register: a common space setup time of 0 ns gives MEMSET 1.
+ * \par Expected results
+ * \ref Fmc_Set_NandConfig returns \ref FMC_REQUEST_OK and MEMSET of FMC_PMEM is 1.
+ */
+void It_Fmc_Set_NandConfig_ZeroCommonSetup_MemsetAboveZero( void )
+{
+#if defined(FMC_Bank1_R)
+    fmc_Config_t     config;
+    fmc_NandConfig_t nand;
+
+    ItFmc_Get_NandConfig( &nand );
+    nand.CommonTiming.SetupNs  = 0u;
+    TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Get_DefaultConfig( &config ) );
+    TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Init( &config ) );
+    TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Set_NandConfig( &nand ) );
+    TEST_ASSERT_EQUAL_UINT32( IT_FMC_MEMSET_MIN_FIELD,
+                              ( ( FMC_Bank3_R->PMEM & FMC_PMEM_MEMSET_Msk ) >> FMC_PMEM_MEMSET_Pos ) );
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Deinit() );
 #else
     TEST_IGNORE_MESSAGE( IT_FMC_NO_FMC_MSG );
@@ -450,14 +488,14 @@ void It_Fmc_Sdram_Init_ReportsNormalState( void )
     sdram.DataWidth               = FMC_DATA_WIDTH_16;
     sdram.InternalBanks           = FMC_SDRAM_INTERNAL_BANKS_4;
     sdram.CasLatency              = FMC_CAS_LATENCY_3;
-    sdram.LoadToActiveDelay_ns    = IT_FMC_SDRAM_TIME_NS;
-    sdram.ExitSelfRefreshDelay_ns = IT_FMC_SDRAM_ROW_CYCLE_NS;
-    sdram.SelfRefreshTime_ns      = IT_FMC_SDRAM_SELF_REFRESH_NS;
-    sdram.RowCycleDelay_ns        = IT_FMC_SDRAM_ROW_CYCLE_NS;
-    sdram.WriteRecoveryTime_ns    = IT_FMC_SDRAM_TIME_NS;
-    sdram.RpDelay_ns              = IT_FMC_SDRAM_TIME_NS;
-    sdram.RcdDelay_ns             = IT_FMC_SDRAM_TIME_NS;
-    sdram.RefreshPeriod_ms        = IT_FMC_SDRAM_PERIOD_MS;
+    sdram.LoadToActiveDelayNs     = IT_FMC_SDRAM_TIME_NS;
+    sdram.ExitSelfRefreshDelayNs  = IT_FMC_SDRAM_ROW_CYCLE_NS;
+    sdram.SelfRefreshTimeNs       = IT_FMC_SDRAM_SELF_REFRESH_NS;
+    sdram.RowCycleDelayNs         = IT_FMC_SDRAM_ROW_CYCLE_NS;
+    sdram.WriteRecoveryTimeNs     = IT_FMC_SDRAM_TIME_NS;
+    sdram.RpDelayNs               = IT_FMC_SDRAM_TIME_NS;
+    sdram.RcdDelayNs              = IT_FMC_SDRAM_TIME_NS;
+    sdram.RefreshPeriodMs         = IT_FMC_SDRAM_PERIOD_MS;
     sdram.RefreshRows             = IT_FMC_SDRAM_ROWS;
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Get_DefaultConfig( &config ) );
     TEST_ASSERT_EQUAL( FMC_REQUEST_OK, Fmc_Init( &config ) );

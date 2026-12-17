@@ -17,6 +17,10 @@
  * On STM32H503, which has no FMC, every exported function checks the CMSIS macro (defined(FMC_Bank1_R))
  * and only returns FMC_REQUEST_ERROR (Fmc_Get_ModuleVersion returns the version).
  *
+ * Device erratum "Dummy read cycles inserted when reading synchronous memories" (ES0565 Rev 7 2.4.1, ES0621
+ * Rev 2 2.3.1): two extra reads at the end of a synchronous burst, no functional failure; a memory with read
+ * side effects (a FIFO) shall not be read with the synchronous burst (the application).
+ *
  */
 /* ============================== INCLUDES ================================== */
 #include "Fmc.h"                            /* Own private declarations       */
@@ -382,7 +386,7 @@ static fmc_RequestState_t FmcPriv_Check_NorSramConfig( const fmc_NorSramConfig_t
 
         if( ( ( FMC_FUNCTION_ACTIVE == config->WriteBurst   ) ||
               ( FMC_PAGE_SIZE_NONE  != config->PageSize     ) ||
-              ( 0u                  != config->ChipSelectMaxLow_ns ) ) &&
+              ( 0u                  != config->ChipSelectMaxLowNs ) ) &&
             ( FMC_MEMORY_PSRAM      != config->MemoryType   )              )
         {
             violation = FMC_FLAG_ACTIVE;
@@ -430,7 +434,7 @@ static fmc_RequestState_t FmcPriv_Get_NorSramControl( const fmc_NorSramConfig_t 
     fmc_RegValue_t     typeField  = FMC_MTYP_SRAM;
     fmc_CycleCnt_t     nblSet     = 0u;
     const fmc_RequestState_t widthState = FmcPriv_Get_WidthField( config->DataWidth, &widthField );
-    const fmc_RequestState_t nblState   = FmcPriv_Get_PhaseCycles( config->ByteLaneSetup_ns,
+    const fmc_RequestState_t nblState   = FmcPriv_Get_PhaseCycles( config->ByteLaneSetupNs,
                                                                     clock,
                                                                     &fmc_LimNblSet,
                                                                     &nblSet );
@@ -543,18 +547,18 @@ static fmc_RequestState_t FmcPriv_Get_NorSramReadTiming( const fmc_NorSramConfig
 
     const fmc_Phase_t phases[] =
     {
-        { config->AddressSetup_ns,  addSetLimit,       &addSet  }, /**< ADDSET  */
-        { config->AddressHold_ns,   &fmc_LimAddHld,    &addHld  }, /**< ADDHLD  */
-        { config->DataSetup_ns,     &fmc_LimDataSt,    &dataSt  }, /**< DATAST  */
-        { config->BusTurnaround_ns, &fmc_LimBusTurn,   &busTurn }, /**< BUSTURN */
-        { config->DataHold_ns,      &fmc_LimDataHldRd, &dataHld }, /**< DATAHLD */
+        { config->AddressSetupNs,  addSetLimit,       &addSet  }, /**< ADDSET  */
+        { config->AddressHoldNs,   &fmc_LimAddHld,    &addHld  }, /**< ADDHLD  */
+        { config->DataSetupNs,     &fmc_LimDataSt,    &dataSt  }, /**< DATAST  */
+        { config->BusTurnaroundNs, &fmc_LimBusTurn,   &busTurn }, /**< BUSTURN */
+        { config->DataHoldNs,      &fmc_LimDataHldRd, &dataHld }, /**< DATAHLD */
     };
     const fmc_RequestState_t phaseState = FmcPriv_Get_Phases( clock, phases, FMC_PHASE_CNT( phases ) );
 
     if( ( FMC_FUNCTION_ACTIVE == config->BurstAccess ) ||
         ( FMC_FUNCTION_ACTIVE == config->WriteBurst  )    )
     {
-        clkState = FmcPriv_Get_PhaseCycles( config->ClockPeriod_ns, clock, &fmc_LimClkDiv, &clkDiv );
+        clkState = FmcPriv_Get_PhaseCycles( config->ClockPeriodNs, clock, &fmc_LimClkDiv, &clkDiv );
         datLat   = config->DataLatency;
     }
     else
@@ -631,11 +635,11 @@ static fmc_RequestState_t FmcPriv_Get_NorSramWriteTiming( const fmc_NorSramConfi
 
         const fmc_Phase_t phases[] =
         {
-            { write->AddressSetup_ns,  addSetLimit,       &addSet  }, /**< ADDSET  */
-            { write->AddressHold_ns,   &fmc_LimAddHld,    &addHld  }, /**< ADDHLD  */
-            { write->DataSetup_ns,     &fmc_LimDataSt,    &dataSt  }, /**< DATAST  */
-            { write->BusTurnaround_ns, &fmc_LimBusTurn,   &busTurn }, /**< BUSTURN */
-            { write->DataHold_ns,      &fmc_LimDataHldWr, &dataHld }, /**< DATAHLD */
+            { write->AddressSetupNs,  addSetLimit,       &addSet  }, /**< ADDSET  */
+            { write->AddressHoldNs,   &fmc_LimAddHld,    &addHld  }, /**< ADDHLD  */
+            { write->DataSetupNs,     &fmc_LimDataSt,    &dataSt  }, /**< DATAST  */
+            { write->BusTurnaroundNs, &fmc_LimBusTurn,   &busTurn }, /**< BUSTURN */
+            { write->DataHoldNs,      &fmc_LimDataHldWr, &dataHld }, /**< DATAHLD */
         };
         const fmc_RequestState_t phaseState = FmcPriv_Get_Phases( clock, phases, FMC_PHASE_CNT( phases ) );
 
@@ -1403,9 +1407,9 @@ fmc_RequestState_t FmcPriv_Get_NorSramRegs( const fmc_NorSramConfig_t * const co
         const fmc_RequestState_t writeState   = FmcPriv_Get_NorSramWriteTiming( config, &clock, &( regs->Bwtr ) );
         fmc_RequestState_t       csState      = FMC_REQUEST_OK;
 
-        if( 0u != config->ChipSelectMaxLow_ns )
+        if( 0u != config->ChipSelectMaxLowNs )
         {
-            csState         = FmcPriv_Get_PhaseCycles( config->ChipSelectMaxLow_ns, &clock, &fmc_LimCsCount, &csCount );
+            csState         = FmcPriv_Get_PhaseCycles( config->ChipSelectMaxLowNs, &clock, &fmc_LimCsCount, &csCount );
             regs->CsCounter = FMC_FUNCTION_ACTIVE;
             regs->CsCount   = csCount;
         }

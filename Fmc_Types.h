@@ -379,11 +379,11 @@ typedef nvic_IrqPrio_t fmc_IrqPrio_t;
 /** Write timing of a NOR / PSRAM / SRAM bank in the extended mode (the write accesses only) */
 typedef struct
 {
-    fmc_Time_ns_t AddressSetup_ns;  /**< Address setup time (address valid to the write enable low)        */
-    fmc_Time_ns_t AddressHold_ns;   /**< Address hold time (multiplexed bus and access mode D)             */
-    fmc_Time_ns_t DataSetup_ns;     /**< Data setup time (the width of the write enable pulse)             */
-    fmc_Time_ns_t DataHold_ns;      /**< Data hold time after the write enable rising edge                 */
-    fmc_Time_ns_t BusTurnaround_ns; /**< Time between the end of a write and the next access of the bank   */
+    fmc_Time_ns_t AddressSetupNs;   /**< Address setup time (address valid to the write enable low)        */
+    fmc_Time_ns_t AddressHoldNs;    /**< Address hold time (multiplexed bus and access mode D)             */
+    fmc_Time_ns_t DataSetupNs;      /**< Data setup time (the width of the write enable pulse)             */
+    fmc_Time_ns_t DataHoldNs;       /**< Data hold time after the write enable rising edge                 */
+    fmc_Time_ns_t BusTurnaroundNs;  /**< Time between the end of a write and the next access of the bank   */
 }   fmc_NorSramWriteTiming_t;
 
 /** Configuration of a NOR / PSRAM / SRAM bank, see Fmc_Set_NorSramConfig */
@@ -402,25 +402,25 @@ typedef struct
     fmc_FunctionState_t      ExtendedMode;        /**< Separate write timing and access mode (WriteTiming)         */
     fmc_AccessMode_t         AccessMode;          /**< Access mode of the extended mode                            */
     fmc_PageSize_t           PageSize;            /**< Page size of a PSRAM burst                                  */
-    fmc_Time_ns_t            AddressSetup_ns;     /**< Address setup time (the read timing when ExtendedMode)      */
-    fmc_Time_ns_t            AddressHold_ns;      /**< Address hold time (multiplexed bus and access mode D)       */
-    fmc_Time_ns_t            DataSetup_ns;        /**< Data setup time (the width of the output enable pulse)      */
-    fmc_Time_ns_t            DataHold_ns;         /**< Data hold time after the output enable rising edge          */
-    fmc_Time_ns_t            BusTurnaround_ns;    /**< Time between the end of an access and the next one          */
-    fmc_Time_ns_t            ByteLaneSetup_ns;    /**< Byte lane (NBL) setup time before the chip select           */
-    fmc_Time_ns_t            ClockPeriod_ns;      /**< Shortest period of FMC_CLK the memory accepts (synchronous) */
+    fmc_Time_ns_t            AddressSetupNs;      /**< Address setup time (the read timing when ExtendedMode)      */
+    fmc_Time_ns_t            AddressHoldNs;       /**< Address hold time (multiplexed bus and access mode D)       */
+    fmc_Time_ns_t            DataSetupNs;         /**< Data setup time (the width of the output enable pulse)      */
+    fmc_Time_ns_t            DataHoldNs;          /**< Data hold time after the output enable rising edge          */
+    fmc_Time_ns_t            BusTurnaroundNs;     /**< Time between the end of an access and the next one          */
+    fmc_Time_ns_t            ByteLaneSetupNs;     /**< Byte lane (NBL) setup time before the chip select           */
+    fmc_Time_ns_t            ClockPeriodNs;       /**< Shortest period of FMC_CLK the memory accepts (synchronous) */
     fmc_ClockCycleCnt_t      DataLatency;         /**< Data latency of a synchronous access in FMC_CLK cycles      */
-    fmc_Time_ns_t            ChipSelectMaxLow_ns; /**< Longest low time of the chip select (PSRAM), 0 = no limit */
+    fmc_Time_ns_t            ChipSelectMaxLowNs;  /**< Longest low time of the chip select (PSRAM), 0 = no limit */
     fmc_NorSramWriteTiming_t WriteTiming;         /**< Write timing of the extended mode                           */
 }   fmc_NorSramConfig_t;
 
 /** Timing of one memory space (common or attribute) of the NAND bank */
 typedef struct
 {
-    fmc_Time_ns_t Setup_ns; /**< Address setup time before the command strobe                    */
-    fmc_Time_ns_t Wait_ns;  /**< Width of the command strobe (NWE / NOE)                         */
-    fmc_Time_ns_t Hold_ns;  /**< Address and data hold time after the command strobe             */
-    fmc_Time_ns_t HiZ_ns;   /**< Time the data bus stays in high impedance after a write starts  */
+    fmc_Time_ns_t SetupNs;  /**< Address setup time before the command strobe                    */
+    fmc_Time_ns_t WaitNs;   /**< Width of the command strobe (NWE / NOE)                         */
+    fmc_Time_ns_t HoldNs;   /**< Address and data hold time after the command strobe             */
+    fmc_Time_ns_t HiZNs;    /**< Time the data bus stays in high impedance after a write starts  */
 }   fmc_NandTiming_t;
 
 /** Configuration of the NAND bank, see Fmc_Set_NandConfig */
@@ -432,8 +432,8 @@ typedef struct
     fmc_EccPageSize_t   EccPageSize;     /**< Page size of the ECC calculation                                */
     fmc_NandTiming_t    CommonTiming;    /**< Timing of the common memory space (data, commands, addresses)   */
     fmc_NandTiming_t    AttributeTiming; /**< Timing of the attribute memory space                            */
-    fmc_Time_ns_t       AleToReDelay_ns; /**< Delay from ALE low to the read strobe                           */
-    fmc_Time_ns_t       CleToReDelay_ns; /**< Delay from CLE low to the read strobe                           */
+    fmc_Time_ns_t       AleToReDelayNs;  /**< Delay from ALE low to the read strobe                           */
+    fmc_Time_ns_t       CleToReDelayNs;  /**< Delay from CLE low to the read strobe                           */
     fmc_FunctionState_t ReadyRisingIrq;  /**< Event on the rising edge of the ready signal                    */
     fmc_FunctionState_t ReadyFallingIrq; /**< Event on the falling edge of the ready signal                   */
     fmc_FunctionState_t ReadyHighIrq;    /**< Event on the high level of the ready signal                     */
@@ -451,16 +451,16 @@ typedef struct
     fmc_ReadPipe_t           ReadPipe;                /**< Delay of the read data (common to the banks)         */
     fmc_SdramClockDiv_t      ClockDivider;            /**< SDRAM clock divider (common to the banks)            */
     fmc_FunctionState_t      WriteProtect;            /**< The bank is read only                                */
-    fmc_Time_ns_t            LoadToActiveDelay_ns;    /**< tMRD: load mode register to active                   */
-    fmc_Time_ns_t            ExitSelfRefreshDelay_ns; /**< tXSR: exit self-refresh to active                    */
-    fmc_Time_ns_t            SelfRefreshTime_ns;      /**< tRAS: shortest time in the self-refresh              */
-    fmc_Time_ns_t            RowCycleDelay_ns;        /**< tRC: refresh to activate, refresh to refresh         */
-    fmc_Time_ns_t            WriteRecoveryTime_ns;    /**< tWR: write to precharge                              */
-    fmc_Time_ns_t            RpDelay_ns;              /**< tRP: precharge to another command                    */
-    fmc_Time_ns_t            RcdDelay_ns;             /**< tRCD: activate to read / write                       */
-    fmc_Time_ms_t            RefreshPeriod_ms;        /**< Time in which the whole array must be refreshed      */
-    fmc_RowCnt_t             RefreshRows;             /**< Number of the rows refreshed in RefreshPeriod_ms     */
-    fmc_Time_us_t            PowerUpDelay_us;         /**< Power-up delay after the clock start (at least 100)  */
+    fmc_Time_ns_t            LoadToActiveDelayNs;     /**< tMRD: load mode register to active                   */
+    fmc_Time_ns_t            ExitSelfRefreshDelayNs;  /**< tXSR: exit self-refresh to active                    */
+    fmc_Time_ns_t            SelfRefreshTimeNs;       /**< tRAS: shortest time in the self-refresh              */
+    fmc_Time_ns_t            RowCycleDelayNs;         /**< tRC: refresh to activate, refresh to refresh         */
+    fmc_Time_ns_t            WriteRecoveryTimeNs;     /**< tWR: write to precharge                              */
+    fmc_Time_ns_t            RpDelayNs;               /**< tRP: precharge to another command                    */
+    fmc_Time_ns_t            RcdDelayNs;              /**< tRCD: activate to read / write                       */
+    fmc_Time_ms_t            RefreshPeriodMs;         /**< Time in which the whole array must be refreshed      */
+    fmc_RowCnt_t             RefreshRows;             /**< Number of the rows refreshed in RefreshPeriodMs     */
+    fmc_Time_us_t            PowerUpDelayUs;          /**< Power-up delay after the clock start (at least 100)  */
 }   fmc_SdramConfig_t;
 
 /** Raw command of the SDRAM, see Fmc_Set_SdramCommand */
